@@ -22,6 +22,7 @@
 #include <rppqt/rppqt.hpp>
 
 #include <QApplication>
+#include <QClipboard>
 #include <QComboBox>
 #include <QFile>
 #include <QHeaderView>
@@ -177,6 +178,19 @@ void DictionaryWidget::wireUi() {
             SearchStore::shared().setScope(index);
         });
     applyScope();
+    // The query field is the window's keyboard focus owner: toolbar
+    // controls act on click without stealing focus (focus-out drops
+    // the field selection, and the next candidate pick must replace
+    // it), and typing always lands in the field. The combo popup is
+    // the one transient focus move; returning from it refocuses and
+    // the saved selection is restored.
+    for (QPushButton *button : {ui->suffixButton, ui->prefixButton, ui->recognizerButton,
+                                ui->japaneseButton, ui->meaningButton}) {
+        button->setFocusPolicy(Qt::NoFocus);
+    }
+    ui->scopeCombo->setFocusPolicy(Qt::NoFocus);
+    ui->searchInput->installEventFilter(this);
+    connect(ui->scopeCombo, &QComboBox::activated, this, [this](int) { focusSearchInput(); });
     connect(ui->recognizerButton, &QPushButton::toggled, this, &DictionaryWidget::toggleRecognizer);
     // Toolbar buttons stay square at any interface font (fixed .ui
     // boxes would clip scaled text): refit on font changes too.
@@ -277,7 +291,52 @@ bool DictionaryWidget::eventFilter(QObject *watched, QEvent *event) {
             placeArticleClose();
         }
     }
+    if (watched == ui->searchInput) {
+        if (event->type() == QEvent::FocusOut) {
+            savedSelectionText = ui->searchInput->text();
+            if (ui->searchInput->hasSelectedText()) {
+                savedSelectionStart = ui->searchInput->selectionStart();
+                savedSelectionLength = static_cast<int>(ui->searchInput->selectedText().size());
+            } else {
+                savedSelectionStart = -1;
+                savedSelectionLength = 0;
+            }
+        } else if (event->type() == QEvent::FocusIn) {
+            if (savedSelectionStart >= 0 && savedSelectionLength > 0 &&
+                ui->searchInput->text() == savedSelectionText &&
+                !ui->searchInput->hasSelectedText() &&
+                savedSelectionStart + savedSelectionLength <= ui->searchInput->text().size()) {
+                ui->searchInput->setSelection(savedSelectionStart, savedSelectionLength);
+            }
+            savedSelectionStart = -1;
+            savedSelectionLength = 0;
+        }
+    }
     return QWidget::eventFilter(watched, event);
+}
+
+bool DictionaryWidget::copyViewSelection() {
+    if (copyFromArticle) {
+        if (ui->articleView->copySelection()) {
+            return true;
+        }
+    }
+    if (ui->resultsTable->hasTextSelection()) {
+        QApplication::clipboard()->setText(ui->resultsTable->selectedText());
+        return true;
+    }
+    return !copyFromArticle && ui->articleView->copySelection();
+}
+
+void DictionaryWidget::noteViewPress(QWidget *watched) {
+    if (watched == nullptr) {
+        return;
+    }
+    if (watched == ui->resultsTable || ui->resultsTable->isAncestorOf(watched)) {
+        copyFromArticle = false;
+    } else if (watched == ui->articleView || ui->articleView->isAncestorOf(watched)) {
+        copyFromArticle = true;
+    }
 }
 
 /// Kanji hover reported by the article labels (hit-testing lives in

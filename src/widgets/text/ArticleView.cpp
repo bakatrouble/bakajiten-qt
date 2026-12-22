@@ -55,14 +55,19 @@ static RunLabel *makeRuns(QWidget *parent, const QString &name) {
 void ArticleView::setArticle(const ArticleDisplay &article) {
     clearContent();
     auto *layout = qobject_cast<QVBoxLayout *>(content->layout());
-    // Hover tracking plus link forwarding for run labels.
+    // Hover tracking plus link forwarding for run labels. Article
+    // text selects without keyboard focus: the query field stays
+    // focused (focus-out would drop its selection) while Ctrl+C is
+    // routed by MainWindow to the live view selection.
     const auto track = [&](RunLabel *label) {
+        label->setFocusPolicy(Qt::NoFocus);
         label->installEventFilter(this);
         connect(label, &RunLabel::linkClicked, this, &ArticleView::linkActivated);
         connect(label, &RunLabel::kanjiDoubleClicked, this, &ArticleView::kanjiDoubleClicked);
     };
     auto *heading = new RubyLabel(content);
     heading->setObjectName(QStringLiteral("articleHeading"));
+    heading->setFocusPolicy(Qt::NoFocus);
     heading->installEventFilter(this);
     connect(heading, &RubyLabel::kanjiDoubleClicked, this, &ArticleView::kanjiDoubleClicked);
     heading->setSpans(ArticleRuns::headingSpans(article));
@@ -124,6 +129,7 @@ void ArticleView::setArticle(const ArticleDisplay &article) {
         if (form.ruby) {
             auto *ruby = new RubyLabel(content);
             ruby->setObjectName(QStringLiteral("articleForm"));
+            ruby->setFocusPolicy(Qt::NoFocus);
             ruby->installEventFilter(this);
             connect(ruby, &RubyLabel::kanjiDoubleClicked, this, &ArticleView::kanjiDoubleClicked);
             ruby->setSpans(form.spans);

@@ -111,8 +111,12 @@ MainWindow::MainWindow(QWidget *parent)
             label->setOpenExternalLinks(true);
         }
         box.exec();
+        restoreSearchFocus();
     });
-    connect(ui->actionAboutQt, &QAction::triggered, this, [this] { QMessageBox::aboutQt(this); });
+    connect(ui->actionAboutQt, &QAction::triggered, this, [this] {
+        QMessageBox::aboutQt(this);
+        restoreSearchFocus();
+    });
     // Updates: manual check from Help; automatic shortly after
     // startup and hourly while the opt-out stays off. Unset
     // artifact builds (distro packages with their own update flow)
@@ -190,7 +194,33 @@ MainWindow::~MainWindow() {
     delete ui;
 }
 
-void MainWindow::toggleRecognizer(bool visible) { setRecognizerVisible(visible); }
+void MainWindow::restoreSearchFocus() {
+    if (!isVisible() || QApplication::activeModalWidget() != nullptr) {
+        return;
+    }
+    if (!isActiveWindow()) {
+        activateWindow();
+    }
+    ui->centralwidget->focusSearchInput();
+    QTimer::singleShot(0, this, [this] {
+        if (!isVisible() || QApplication::activeModalWidget() != nullptr) {
+            return;
+        }
+        if (!isActiveWindow()) {
+            activateWindow();
+        }
+        ui->centralwidget->focusSearchInput();
+    });
+}
+
+void MainWindow::toggleRecognizer(bool visible) {
+    setRecognizerVisible(visible);
+    // The toggle button keeps keyboard access, but focus belongs in
+    // the field: leaving it on the button drops the query selection
+    // on the next strip click (same replacement guarantee as the
+    // strip NoFocus fix).
+    ui->centralwidget->focusSearchInput();
+}
 
 void MainWindow::openDictionaries() {
     // Modeless: downloads run in the background while the views
@@ -200,6 +230,7 @@ void MainWindow::openDictionaries() {
         ui->centralwidget->refreshArtifacts();
         recognizer->reloadModel();
     });
+    connect(dialog, &QObject::destroyed, this, [this] { restoreSearchFocus(); });
     dialog->show();
     dialog->raise();
     dialog->activateWindow();
@@ -229,6 +260,11 @@ void MainWindow::openSettings() {
             [this, &dialog] { (void)applyAppearance(dialog.currentSettings()); });
     if (dialog.exec() == QDialog::Accepted) {
         (void)applyAppearance(dialog.currentSettings());
+    }
+    // Back from the modal: keyboard focus returns to the query field
+    // (the scale-change path is already closing for recreation).
+    if (!recreateRequested) {
+        restoreSearchFocus();
     }
 }
 
@@ -315,6 +351,7 @@ void MainWindow::onUpdateFound(const QString &version, const QString &notes, con
         } else {
             updateLaterVersion = version;
         }
+        restoreSearchFocus();
         return;
     }
     if (prompt.skipVersion()) {
@@ -337,16 +374,19 @@ void MainWindow::onUpdateNoArtifact(const QString &version, const QString &notes
     } else {
         updateLaterVersion = version;
     }
+    restoreSearchFocus();
 }
 
 void MainWindow::onUpdateUpToDate() {
     QMessageBox::information(
         this, tr("No updates"),
         tr("bakajiten %1 is the latest version.").arg(QCoreApplication::applicationVersion()));
+    restoreSearchFocus();
 }
 
 void MainWindow::onUpdateFailed(const QString &reason) {
     QMessageBox::warning(this, tr("Update check failed"), reason);
+    restoreSearchFocus();
 }
 
 void MainWindow::onDownloadFinished(const QString &path) {
@@ -354,6 +394,7 @@ void MainWindow::onDownloadFinished(const QString &path) {
     QString reason;
     if (!UpdateInstaller::plan(path, install, reason)) {
         QMessageBox::warning(this, tr("Update failed"), reason);
+        restoreSearchFocus();
         return;
     }
     const auto answer = QMessageBox::question(
@@ -362,6 +403,7 @@ void MainWindow::onDownloadFinished(const QString &path) {
                                 : tr("The update is ready (%1). Restart now to switch to it?")
                                       .arg(install.installedPath));
     if (answer != QMessageBox::Yes) {
+        restoreSearchFocus();
         return;
     }
     // Hand off to the installed binary (Unix) or the swap helper
@@ -372,6 +414,7 @@ void MainWindow::onDownloadFinished(const QString &path) {
 
 void MainWindow::onDownloadFailed(const QString &reason) {
     QMessageBox::warning(this, tr("Download failed"), reason);
+    restoreSearchFocus();
 }
 
 void MainWindow::setRecognizerVisible(bool visible) {

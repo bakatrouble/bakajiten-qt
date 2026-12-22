@@ -26,6 +26,10 @@
 #include <QtGlobal>
 
 CandidateList::CandidateList(QWidget *parent) : QListWidget(parent) {
+    // Candidate picks must not steal the query field's focus: the
+    // pick replaces a live selection in the field.
+    setFocusPolicy(Qt::NoFocus);
+    viewport()->setFocusPolicy(Qt::NoFocus);
     setItemDelegate(new CandidateListDelegate(this));
     setMouseTracking(true);
     viewport()->setMouseTracking(true);

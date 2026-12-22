@@ -26,6 +26,13 @@
 #include <Qt>
 
 DictionaryTable::DictionaryTable(QWidget *parent) : QTableView(parent) {
+    // Selection is mouse-driven and never steals keyboard focus from
+    // the query field (focus-out would drop the field's selection).
+    // Ctrl+C is routed by MainWindow while the query field is focused.
+    setFocusPolicy(Qt::NoFocus);
+    viewport()->setFocusPolicy(Qt::NoFocus);
+    horizontalHeader()->setFocusPolicy(Qt::NoFocus);
+    verticalHeader()->setFocusPolicy(Qt::NoFocus);
     // Single-line elided cells (see the delegate): one fixed height
     // for every row, derived from the largest cell font so no row
     // ever measures. Refit on font changes (a scaled interface font

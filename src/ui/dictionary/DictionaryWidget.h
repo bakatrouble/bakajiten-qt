@@ -4,6 +4,7 @@
 
 #include "core/state/SearchStore.h"
 
+#include <QString>
 #include <QVector>
 #include <QWidget>
 
@@ -71,6 +72,13 @@ public:
     /// show the information dialog (silently ignores kana — the
     /// emitters pass raw characters).
     void openKanjiInfo(const QString &ch);
+    /// Copy the results-table / article selection when the query
+    /// field holds keyboard focus (Ctrl+C lands here with the field
+    /// empty of its own selection).
+    bool copyViewSelection();
+    /// Track which result surface was last pressed (table cell or
+    /// article text) so Ctrl+C routes to that live selection.
+    void noteViewPress(QWidget *watched);
 
     /// Re-resolve artifacts from the data dir and reload the
     /// current scope (called on first run and after dictionary
@@ -198,4 +206,13 @@ private:
     /// Article dismiss chip (overlay child of the article viewport;
     /// rebuilt per form like the rest of `ui`).
     QToolButton *articleClose = nullptr;
+    /// Query-field selection snapshot across transient focus moves
+    /// (menus, combo popups, dialogs): focus-out clears the native
+    /// selection, focus-in restores it when the text did not change.
+    int savedSelectionStart = -1;
+    int savedSelectionLength = 0;
+    QString savedSelectionText;
+    /// Last result surface pressed (article text vs table cells):
+    /// Ctrl+C copies that surface's live selection.
+    bool copyFromArticle = false;
 };

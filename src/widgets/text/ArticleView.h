@@ -41,6 +41,9 @@ public:
     /// keep their own single-label selection), blocks joined by
     /// newlines. Empty without a span.
     QString selectedText() const;
+    /// Copy whichever label selection is live (span or single
+    /// label) to the clipboard; false when nothing is selected.
+    bool copySelection();
     /// Re-apply badge stylesheets after a theme switch (paints read
     /// the live palette; stylesheets bake).
     void refreshTheme();

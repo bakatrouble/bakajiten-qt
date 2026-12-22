@@ -82,6 +82,10 @@ private:
     /// Single visibility writer: panel + open-button check state,
     /// no loops (the check change is blocked from re-firing).
     void setRecognizerVisible(bool visible);
+    /// Re-assert query-field keyboard focus after a dialog, menu,
+    /// or popup closes (activates a window left inactive by a
+    /// modal on platforms/test plugins that do not auto-activate).
+    void restoreSearchFocus();
     /// Persist changed appearance; true when the scale changed and
     /// the window is closing for recreation (everything else
     /// applies live). Unchanged is a no-op (false).

@@ -169,7 +169,9 @@ QVector<QTextLayout::FormatRange> RunLabel::formatsForParagraph(int p) const {
 
 void RunLabel::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
-        setFocus(Qt::MouseFocusReason);
+        if (focusPolicy() != Qt::NoFocus) {
+            setFocus(Qt::MouseFocusReason);
+        }
         hideTip();
         pressOffset = characterAt(event->pos());
         selAnchor = pressOffset;

@@ -17,6 +17,7 @@ CanvasWidget::CanvasWidget(QWidget *parent) : QWidget(parent) {
     // Plain expanding both ways: the panel clamps, never forces a
     // shape — an expanding height stretches to fill the row.
     setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    setFocusPolicy(Qt::NoFocus);
     setMouseTracking(false);
 }
 

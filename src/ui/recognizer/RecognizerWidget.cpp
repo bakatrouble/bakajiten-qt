@@ -152,6 +152,17 @@ void RecognizerWidget::reloadUi() {
 /// Install event filters, feed the canvas, and connect everything.
 /// Runs once per form: initial build and every dev reload.
 void RecognizerWidget::wireUi() {
+    // The query field keeps keyboard focus while the panel is open
+    // (clicks in the panel never move it away and drop the field's
+    // selection; candidate picks replace that selection). Every
+    // button is click-only: keyboard input always belongs to the
+    // search field.
+    for (QPushButton *button :
+         {ui->closeButton, ui->gridButton, ui->undoButton, ui->redoButton, ui->clearButton,
+          ui->queryLeftButton, ui->queryRightButton, ui->queryBackspaceButton}) {
+        button->setFocusPolicy(Qt::NoFocus);
+    }
+    ui->canvas->setFocusPolicy(Qt::NoFocus);
     // Square chrome: sized to the interface font (fixed 40px boxes
     // would clip scaled text); refit on font changes below. Covers
     // the toolbar and the query-row buttons alike.

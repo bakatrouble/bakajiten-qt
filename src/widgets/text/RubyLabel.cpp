@@ -171,7 +171,9 @@ void RubyLabel::paintEvent(QPaintEvent *) {
 
 void RubyLabel::mousePressEvent(QMouseEvent *event) {
     if (event->button() == Qt::LeftButton) {
-        setFocus(Qt::MouseFocusReason);
+        if (focusPolicy() != Qt::NoFocus) {
+            setFocus(Qt::MouseFocusReason);
+        }
         selAnchor = characterAt(event->pos());
         selPos = selAnchor;
         update();

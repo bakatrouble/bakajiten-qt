@@ -5,6 +5,7 @@
 #include "core/dictionary/KanjiInfo.h"
 #include "ui/kanji/KanjiDialog.h"
 
+#include <QDialog>
 #include <QString>
 
 void DictionaryWidget::openKanjiInfo(const QString &ch) {
@@ -17,6 +18,7 @@ void DictionaryWidget::openKanjiInfo(const QString &ch) {
         kanjiDialog = new KanjiDialog(kanjiInfo, model, window());
         connect(kanjiDialog, &KanjiDialog::wordActivated, this,
                 &DictionaryWidget::onArticleLinkActivated);
+        connect(kanjiDialog, &QDialog::finished, this, [this] { focusSearchInput(); });
     }
     kanjiDialog->setCharacter(ch);
     kanjiDialog->show();

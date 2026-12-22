@@ -46,6 +46,14 @@ private slots:
     void candidateHoverShowsGlyphUnderCursor();
     void candidateClickInsertsQuery();
     void candidateInsertsAtCursor();
+    void candidateReplacesSelection();
+    void candidatePickFromOpenPanelReplacesSelection();
+    void recognizerButtonKeepsFieldFocus();
+    void toolbarControlsKeepFieldFocus();
+    void panelControlsKeepFieldFocus();
+    void scopeComboKeepsFieldFocus();
+    void resultClicksKeepFieldFocus();
+    void dialogReturnKeepsFieldFocus();
     void candidateDoubleClickOpensDialog();
     void candidateSlowClicksInsertTwice();
     void kanaInputConvertsWhileTyping();

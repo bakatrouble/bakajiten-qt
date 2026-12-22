@@ -2,14 +2,19 @@
 
 #include <QtTest>
 
+#include <QAction>
 #include <QApplication>
+#include <QClipboard>
+#include <QComboBox>
 #include <QCursor>
+#include <QDialog>
 #include <QFontMetrics>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMouseEvent>
 #include <QPushButton>
+#include <QTimer>
 
 #include "core/palette/MaterialPalette.h"
 #include "core/recognizer/ModelPack.h"
@@ -19,6 +24,9 @@
 #include "ui/data/DictionaryManagerRow.h"
 #include "ui/mainwindow/MainWindow.h"
 #include "widgets/list/CandidateList.h"
+#include "widgets/table/DictionaryTable.h"
+#include "widgets/text/ArticleView.h"
+#include "widgets/text/RunLabel.h"
 
 #include "ui/recognizer/RecognizerWidget.h"
 #include <memory>
@@ -162,6 +170,222 @@ void TestMainWindow::candidateInsertsAtCursor() {
     QCOMPARE(input->text(), QStringLiteral("かあき"));
     QCOMPARE(input->cursorPosition(), 2);
     QVERIFY(input->hasFocus());
+}
+
+void TestMainWindow::candidateReplacesSelection() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    QTest::mouseClick(openButtonOf(window.get()), Qt::LeftButton);
+    auto *list = panelOf(window.get())->findChild<QListWidget *>("candidatesList");
+    QVERIFY2(list != nullptr, "candidates list missing");
+    list->addItem(QStringLiteral("あ"));
+    QApplication::processEvents();
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    // Selected range: the pick replaces it (web/Android parity),
+    // the cursor follows the pick, focus returns to the field.
+    // The strip never takes focus, so a click cannot drop the
+    // selection before insert() runs.
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      list->visualRect(list->model()->index(0, 0)).center());
+    QCOMPARE(input->text(), QStringLiteral("たあ"));
+    QCOMPARE(input->cursorPosition(), 2);
+    QVERIFY(input->hasFocus());
+}
+
+void TestMainWindow::candidatePickFromOpenPanelReplacesSelection() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    // User flow: select query text, open the panel with its button,
+    // then pick a candidate. The field keeps focus and the live
+    // selection through every step, so the pick replaces the
+    // selected range instead of appending at the cursor.
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    QTest::mouseClick(openButtonOf(window.get()), Qt::LeftButton);
+    QVERIFY(panelOf(window.get())->isVisible());
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
+    auto *list = panelOf(window.get())->findChild<QListWidget *>("candidatesList");
+    QVERIFY2(list != nullptr, "candidates list missing");
+    list->addItem(QStringLiteral("あ"));
+    QApplication::processEvents();
+    QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier,
+                      list->visualRect(list->model()->index(0, 0)).center());
+    QCOMPARE(input->text(), QStringLiteral("たあ"));
+    QCOMPARE(input->cursorPosition(), 2);
+    QVERIFY(input->hasFocus());
+}
+
+void TestMainWindow::toolbarControlsKeepFieldFocus() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    auto *suffix = window->findChild<QPushButton *>("suffixButton");
+    auto *prefix = window->findChild<QPushButton *>("prefixButton");
+    auto *japanese = window->findChild<QPushButton *>("japaneseButton");
+    auto *meaning = window->findChild<QPushButton *>("meaningButton");
+    QVERIFY2(suffix != nullptr && prefix != nullptr && japanese != nullptr && meaning != nullptr,
+             "toolbar buttons missing");
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    for (QPushButton *button : {suffix, prefix}) {
+        QTest::mouseClick(button, Qt::LeftButton);
+        QVERIFY(input->hasFocus());
+        QVERIFY(input->hasSelectedText());
+    }
+    // Target switches clear the field by design; focus stays in it
+    // so the next keystroke searches the new mode.
+    QTest::mouseClick(meaning, Qt::LeftButton);
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->text().isEmpty());
+    QTest::mouseClick(japanese, Qt::LeftButton);
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->text().isEmpty());
+}
+
+void TestMainWindow::panelControlsKeepFieldFocus() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    QTest::mouseClick(openButtonOf(window.get()), Qt::LeftButton);
+    auto *panel = panelOf(window.get());
+    QVERIFY(panel->isVisible());
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    for (const char *name : {"gridButton", "clearButton"}) {
+        auto *button = panel->findChild<QPushButton *>(QString::fromLatin1(name));
+        QVERIFY2(button != nullptr, name);
+        input->setText(QStringLiteral("たべる"));
+        input->setSelection(1, 2);
+        QTest::mouseClick(button, Qt::LeftButton);
+        QVERIFY(input->hasFocus());
+        QVERIFY(input->hasSelectedText());
+    }
+    auto *close = panel->findChild<QPushButton *>("closeButton");
+    QVERIFY2(close != nullptr, "closeButton missing");
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    QTest::mouseClick(close, Qt::LeftButton);
+    QVERIFY(!panel->isVisible());
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
+}
+
+void TestMainWindow::scopeComboKeepsFieldFocus() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    auto *scope = window->findChild<QComboBox *>("scopeCombo");
+    QVERIFY2(scope != nullptr, "scope combo missing");
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    QTest::mouseClick(scope, Qt::LeftButton);
+    QApplication::processEvents();
+    if (QWidget *popup = QApplication::activePopupWidget(); popup != nullptr) {
+        QTest::keyClick(popup, Qt::Key_Escape);
+        QApplication::processEvents();
+    }
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
+}
+
+void TestMainWindow::resultClicksKeepFieldFocus() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *table = window->findChild<DictionaryTable *>("resultsTable");
+    QVERIFY2(table != nullptr, "results table missing");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    auto *model = table->model();
+    QVERIFY2(model != nullptr, "results model missing");
+    input->setText(QStringLiteral("たべる"));
+    QTest::keyClick(input, Qt::Key_Return);
+    QTRY_VERIFY_WITH_TIMEOUT(model->rowCount() > 0, 30000);
+    const QRect cell = table->visualRect(model->index(0, 0));
+    QVERIFY(!cell.isNull());
+    input->setSelection(1, 2);
+    QTest::mouseClick(table->viewport(), Qt::LeftButton, Qt::NoModifier, cell.center());
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
+    // Copying a table selection still works while the query field
+    // owns keyboard focus (routed by MainWindow).
+    input->deselect();
+    const QPoint from = cell.topLeft() + QPoint(2, 2);
+    const QPoint to = cell.topRight() + QPoint(-2, 2);
+    QTest::mousePress(table->viewport(), Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(table->viewport(), to);
+    QTest::mouseRelease(table->viewport(), Qt::LeftButton, Qt::NoModifier, to);
+    QVERIFY(table->hasTextSelection());
+    QVERIFY(input->hasFocus());
+    QTest::keyClick(input, Qt::Key_C, Qt::ControlModifier);
+    QCOMPARE(QApplication::clipboard()->text(), table->selectedText());
+    // Same for the article pane: dragging text never takes focus
+    // away from the field, and Ctrl+C still copies the selection.
+    auto *article = window->findChild<ArticleView *>("articleView");
+    QVERIFY2(article != nullptr, "article pane missing");
+    table->selectRow(0);
+    QTRY_VERIFY_WITH_TIMEOUT(article->isVisible(), 5000);
+    const QList<RunLabel *> senses =
+        article->findChildren<RunLabel *>(QStringLiteral("articleSense"));
+    QVERIFY(!senses.isEmpty());
+    RunLabel *sense = senses.first();
+    QTRY_VERIFY_WITH_TIMEOUT(sense->height() > 0, 5000);
+    input->deselect();
+    const int y = sense->height() / 2;
+    QTest::mousePress(sense, Qt::LeftButton, Qt::NoModifier, QPoint(4, y));
+    QTest::mouseMove(sense, QPoint(sense->width() - 5, y));
+    QTest::mouseRelease(sense, Qt::LeftButton, Qt::NoModifier, QPoint(sense->width() - 5, y));
+    const QString selected = sense->selectedText();
+    QVERIFY(!selected.isEmpty());
+    QVERIFY(input->hasFocus());
+    QTest::keyClick(input, Qt::Key_C, Qt::ControlModifier);
+    QCOMPARE(QApplication::clipboard()->text(), selected);
+}
+
+void TestMainWindow::dialogReturnKeepsFieldFocus() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    auto *action = window->findChild<QAction *>("actionSettings");
+    QVERIFY2(action != nullptr, "settings action missing");
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    QTimer::singleShot(300, [] {
+        auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+        if (dialog != nullptr) {
+            dialog->reject();
+        }
+    });
+    action->trigger();
+    QApplication::processEvents();
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
+}
+
+void TestMainWindow::recognizerButtonKeepsFieldFocus() {
+    std::unique_ptr<MainWindow> window(openWindow());
+    QVERIFY2(window != nullptr, "window never exposed");
+    auto *input = window->findChild<QLineEdit *>("searchInput");
+    QVERIFY2(input != nullptr, "search input missing");
+    // Toggling the panel from its button must not move focus (or
+    // the query selection dies with it): on and back off again.
+    input->setText(QStringLiteral("たべる"));
+    input->setSelection(1, 2);
+    QTest::mouseClick(openButtonOf(window.get()), Qt::LeftButton);
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
+    QTest::mouseClick(openButtonOf(window.get()), Qt::LeftButton);
+    QVERIFY(input->hasFocus());
+    QVERIFY(input->hasSelectedText());
 }
 
 void TestMainWindow::candidatesFollowScale() {

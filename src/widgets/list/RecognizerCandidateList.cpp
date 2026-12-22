@@ -22,6 +22,13 @@ RecognizerCandidateList::RecognizerCandidateList(QWidget *parent) : CandidateLis
     setFrameStyle(QFrame::NoFrame);
     setMinimumHeight(20);
     setMaximumHeight(20);
+    // Click-to-accept must not steal the search field's focus:
+    // focus-out drops the field selection, and the pick is meant
+    // to replace it (insert() only replaces a live selection).
+    // The viewport takes focus on its own policy, so it needs the
+    // same treatment; clicks still land without focus.
+    setFocusPolicy(Qt::NoFocus);
+    viewport()->setFocusPolicy(Qt::NoFocus);
 }
 
 void RecognizerCandidateList::refreshScale() {

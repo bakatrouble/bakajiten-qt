@@ -176,6 +176,32 @@ QString ArticleView::selectedText() const {
     return blocks.join(QStringLiteral("\n"));
 }
 
+bool ArticleView::copySelection() {
+    if (hasSpan) {
+        const QString text = selectedText();
+        if (!text.isEmpty()) {
+            QApplication::clipboard()->setText(text);
+            return true;
+        }
+    }
+    if (content == nullptr) {
+        return false;
+    }
+    for (QWidget *child : content->findChildren<QWidget *>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (auto *runs = qobject_cast<RunLabel *>(child);
+            runs != nullptr && !runs->selectedText().isEmpty()) {
+            QApplication::clipboard()->setText(runs->selectedText());
+            return true;
+        }
+        if (auto *ruby = qobject_cast<RubyLabel *>(child);
+            ruby != nullptr && !ruby->selectedText().isEmpty()) {
+            QApplication::clipboard()->setText(ruby->selectedText());
+            return true;
+        }
+    }
+    return false;
+}
+
 static int textSize(RunLabel *label) { return static_cast<int>(label->text().size()); }
 
 void ArticleView::updateSpan(QObject *watched, const QPoint &at) {
