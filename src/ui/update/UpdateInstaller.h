@@ -29,6 +29,13 @@ public:
     /// the platform allows now. False with reason on failure.
     static bool plan(const QString &assetPath, Plan &out, QString &reason);
 
+    /// Debug hook for the Help menu: copies the running binary and
+    /// plans the same replacement a real update would (the swap
+    /// helper on Windows, in-place relink elsewhere), so the
+    /// restart-with-replacement path runs against a payload that is
+    /// guaranteed to exist and decode.
+    static bool planSelfSwap(Plan &out, QString &reason);
+
     /// Windows swap helper body (pure: staged dir, app dir, own pid).
     static QString swapScript(const QString &stagedDir, const QString &appDir, qint64 pid);
 

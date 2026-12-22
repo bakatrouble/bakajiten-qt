@@ -78,14 +78,34 @@ void TestMainWindow::updaterInstallerKind() {
 }
 
 void TestMainWindow::updaterSwapScript() {
-    // Windows helper waits on our pid, moves every staged file,
-    // relaunches, and deletes itself.
+    // Windows helper waits on our pid, moves every staged file but
+    // itself, relaunches, deletes itself — and logs to a stable
+    // file (the staging dir is disposable, the script self-deletes).
     const QString script =
         UpdateInstaller::swapScript(QStringLiteral("C:\\stage"), QStringLiteral("C:\\app"), 1234);
     QVERIFY(script.contains(QStringLiteral("1234")));
     QVERIFY(script.contains(QStringLiteral("C:\\stage")));
     QVERIFY(script.contains(QStringLiteral("C:\\app")));
     QVERIFY(script.contains(QStringLiteral("bakajiten.exe")));
+    QVERIFY(script.contains(QStringLiteral("bakajiten-update.log")));
+    QVERIFY(script.contains(QStringLiteral("update.cmd")));
+    // Batch for-variables are exactly %%f / %%~nxf in the file:
+    // %%%% would reach cmd.exe verbatim and fail with "%%f was
+    // unexpected at this time".
+    QVERIFY(!script.contains(QStringLiteral("%%%%")));
+    QVERIFY(script.contains(QStringLiteral("for %%f in (")));
+    QVERIFY(script.contains(QStringLiteral("%%~nxf")));
+    // Move failures (locked exe, read-only install dir) retry, then
+    // fail visibly instead of reporting success: "Access is denied"
+    // must never pass silently.
+    QVERIFY(script.contains(QStringLiteral("move /y")));
+    QVERIFY(script.contains(QStringLiteral("tries")));
+    QVERIFY(script.contains(QStringLiteral("move failed")));
+    QVERIFY(script.contains(QStringLiteral("swaperr")));
+    // Self-delete and exit share one line: cmd.exe reads batch
+    // files incrementally, so lines after a del never run (exit
+    // code would degrade to 0).
+    QVERIFY(script.contains(QStringLiteral("del \"%~f0\" & exit")));
 }
 
 namespace {
@@ -450,4 +470,6 @@ void TestMainWindow::updaterSkipPersists() {
     QVERIFY2(!appIcon.pixmap(64, 64).isNull(), "app icon never renders");
     QVERIFY2(window->findChild<QAction *>("actionCheckUpdates") != nullptr,
              "check-updates action missing");
+    QVERIFY2(window->findChild<QAction *>("actionTestUpdateReplace") != nullptr,
+             "test-replacement action missing");
 }

@@ -31,6 +31,7 @@
     <addaction name="actionAbout"/>
     <addaction name="actionAboutQt"/>
     <addaction name="actionCheckUpdates"/>
+    <addaction name="actionTestUpdateReplace"/>
    </widget>
    <addaction name="menuFile"/>
    <addaction name="menuHelp"/>
@@ -43,6 +44,11 @@
   <action name="actionCheckUpdates">
    <property name="text">
     <string>Check for &amp;Updates…</string>
+   </property>
+  </action>
+  <action name="actionTestUpdateReplace">
+   <property name="text">
+    <string>Test Update &amp;Replacement…</string>
    </property>
   </action>
   <action name="actionSettings">

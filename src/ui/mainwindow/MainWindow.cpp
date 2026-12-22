@@ -135,6 +135,8 @@ MainWindow::MainWindow(QWidget *parent)
         updateLaterVersion.clear();
         updateChecker->check(true);
     });
+    connect(ui->actionTestUpdateReplace, &QAction::triggered, this,
+            &MainWindow::onActionTestUpdateReplace);
     connect(ui->actionDictionaries, &QAction::triggered, this, [this] { openDictionaries(); });
     updateTimer = new QTimer(this);
     updateTimer->setInterval(3600 * 1000);
@@ -397,19 +399,45 @@ void MainWindow::onDownloadFinished(const QString &path) {
         restoreSearchFocus();
         return;
     }
-    const auto answer = QMessageBox::question(
-        this, tr("Update downloaded"),
-        install.replacesRunning ? tr("The update is installed. Restart now to switch to it?")
-                                : tr("The update is ready (%1). Restart now to switch to it?")
-                                      .arg(install.installedPath));
-    if (answer != QMessageBox::Yes) {
+    confirmRestartAndRelaunch(tr("Update downloaded"),
+                              install.replacesRunning
+                                  ? tr("The update is installed. Restart now to switch to it?")
+                                  : tr("The update is ready (%1). Restart now to switch to it?")
+                                        .arg(install.installedPath),
+                              install);
+}
+
+void MainWindow::onActionTestUpdateReplace() {
+    // Debug hook: the swap helper runs against a copy of our own
+    // binary, so the restart-with-replacement path is exercised
+    // without waiting for a release. The Windows helper logs to
+    // %TEMP%\bakajiten-update.log either way.
+    UpdateInstaller::Plan install;
+    QString reason;
+    if (!UpdateInstaller::planSelfSwap(install, reason)) {
+        QMessageBox::warning(this, tr("Update test failed"), reason);
         restoreSearchFocus();
         return;
+    }
+    confirmRestartAndRelaunch(
+        tr("Test update replacement"),
+        tr("Replace %1 with a copy of the running binary and restart? (Windows swap log: "
+           "%TEMP%\\bakajiten-update.log)")
+            .arg(install.installedPath),
+        install);
+}
+
+bool MainWindow::confirmRestartAndRelaunch(const QString &title, const QString &body,
+                                           const UpdateInstaller::Plan &install) {
+    if (QMessageBox::question(this, title, body) != QMessageBox::Yes) {
+        restoreSearchFocus();
+        return false;
     }
     // Hand off to the installed binary (Unix) or the swap helper
     // (Windows), then quit.
     QProcess::startDetached(install.program, install.arguments);
     QApplication::quit();
+    return true;
 }
 
 void MainWindow::onDownloadFailed(const QString &reason) {

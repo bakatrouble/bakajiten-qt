@@ -2,6 +2,8 @@
 
 #include <QMainWindow>
 
+#include "ui/update/UpdateInstaller.h"
+
 class QFileSystemWatcher;
 class QTimer;
 
@@ -77,6 +79,16 @@ private slots:
     /// Finished download location: offer the restart.
     void onDownloadFinished(const QString &path);
     void onDownloadFailed(const QString &reason);
+    /// Shared restart offer after any install plan (real download
+    /// or self-swap test): confirm, hand off, quit.
+    bool confirmRestartAndRelaunch(const QString &title, const QString &body,
+                                   const UpdateInstaller::Plan &install);
+    /// Debug hook (Help menu): copy the running binary and run the
+    /// same replacement a real update would, so the
+    /// restart-with-replacement path runs against a payload that is
+    /// guaranteed to exist. The Windows swap log lands in
+    /// %TEMP%\\bakajiten-update.log either way.
+    void onActionTestUpdateReplace();
 
 private:
     /// Single visibility writer: panel + open-button check state,
