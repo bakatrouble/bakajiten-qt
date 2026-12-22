@@ -1,7 +1,7 @@
 # Maintainer: bakatrouble <bakatrouble@gmail.com>
 pkgname=bakajiten-git
 _pkgname=bakajiten
-pkgver=0.3.2.r0.gf65216d
+pkgver=0.3.3.r0.g6113674
 pkgrel=1
 pkgdesc='Japanese dictionary with handwriting recognition'
 arch=('x86_64')
@@ -34,6 +34,7 @@ build() {
   # cargo home so the builder's own registry stays untouched.
   export CARGO_HOME="$srcdir/cargo-home"
   export PATH="$CARGO_HOME/bin:$PATH"
+  unset SOURCE_DATE_EPOCH
   cargo install uniffi-bindgen-cpp \
     --git https://github.com/NordSecurity/uniffi-bindgen-cpp \
     --tag v0.10.0+v0.31.0
